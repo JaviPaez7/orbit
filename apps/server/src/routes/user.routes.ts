@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { createWriteStream } from 'node:fs';
 import { extname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
+import { assertDemoAccountEditable } from '../config/demo.js';
 import { env } from '../config/env.js';
 import { prisma } from '../db/client.js';
 import { generateToken } from '../lib/crypto.js';
@@ -32,6 +33,9 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
   app.patch('/users/me', async (request, reply) => {
     const user = await requireUser(request);
     const input = parseOrThrow(updateProfileSchema, request.body);
+    if (input.email !== undefined && input.email.toLowerCase() !== user.email.toLowerCase()) {
+      assertDemoAccountEditable(user.email, 'changing the email');
+    }
     const updated = await updateProfile(user.id, input);
     return reply.send({ user: updated });
   });
@@ -39,6 +43,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
   app.post('/users/me/password', async (request, reply) => {
     const user = await requireUser(request);
     const input = parseOrThrow(changePasswordSchema, request.body);
+    assertDemoAccountEditable(user.email, 'changing the password');
     await changePassword(
       user.id,
       input.currentPassword,

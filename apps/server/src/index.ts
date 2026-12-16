@@ -1,6 +1,7 @@
 import { env } from './config/env.js';
 import { buildApp } from './app.js';
 import { prisma } from './db/client.js';
+import { scheduleDemoReset } from './services/demo-reset.service.js';
 
 async function main(): Promise<void> {
   const app = await buildApp();
@@ -23,6 +24,9 @@ async function main(): Promise<void> {
     app.log.info(
       `Orbit API ready on http://localhost:${env.PORT} (realtime: ws://localhost:${env.PORT}/api/realtime)`,
     );
+    if (env.DEMO_RESET_HOUR_UTC !== undefined) {
+      scheduleDemoReset(app.log, env.DEMO_RESET_HOUR_UTC);
+    }
   } catch (error) {
     app.log.error(error);
     process.exit(1);

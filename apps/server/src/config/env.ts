@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** Repository layout: apps/server/src/config -> repo root is 4 levels up. */
-const serverRoot = resolve(here, '..', '..');
+export const serverRoot = resolve(here, '..', '..');
 
 // Load .env from the server package first, then fall back to the repo root.
 for (const candidate of [resolve(serverRoot, '.env'), resolve(serverRoot, '..', '..', '.env')]) {
@@ -35,6 +35,16 @@ const envSchema = z.object({
    */
   COOKIE_SECURE: booleanish.optional(),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  /**
+   * Public demo: the seeded accounts and workspaces cannot be locked or deleted
+   * by visitors (see config/demo.ts).
+   */
+  DEMO_MODE: booleanish.default('false'),
+  /** Hour (UTC, 0–23) at which the demo data is re-seeded every day. Unset = never. */
+  DEMO_RESET_HOUR_UTC: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.coerce.number().int().min(0).max(23).optional(),
+  ),
 });
 
 export type Env = z.infer<typeof envSchema> & {
