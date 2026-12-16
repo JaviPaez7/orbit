@@ -51,12 +51,15 @@ export default function CycleDetailPage() {
   const crumb = useCycleCrumb(cycleId, workspaceId);
 
   // Burndown is derived from the real completedAt timestamps of cycle issues.
+  // The actual line stops at today; the dashed ideal line spans the cycle.
   const burndown = (() => {
     if (!cycle) return [];
-    const days: { label: string; remaining: number }[] = [];
+    const days: { label: string; remaining: number | null; ideal: number }[] = [];
     const start = new Date(cycle.startDate);
     const end = new Date(cycle.endDate);
     const total = Math.max(1, Math.round((end.getTime() - start.getTime()) / 86_400_000));
+    const scope = issues.reduce((sum, issue) => sum + (issue.estimate ?? 0), 0);
+    const now = Date.now();
     for (let index = 0; index <= total; index += 1) {
       const day = new Date(start.getTime() + index * 86_400_000);
       const remaining = issues.filter(
@@ -64,7 +67,11 @@ export default function CycleDetailPage() {
       );
       days.push({
         label: formatDateShort(day),
-        remaining: remaining.reduce((sum, issue) => sum + (issue.estimate ?? 0), 0),
+        remaining:
+          day.getTime() > now
+            ? null
+            : remaining.reduce((sum, issue) => sum + (issue.estimate ?? 0), 0),
+        ideal: Math.round((scope * (total - index)) / total),
       });
     }
     return days;
@@ -221,11 +228,21 @@ export default function CycleDetailPage() {
                   }}
                 />
                 <Line
+                  type="linear"
+                  dataKey="ideal"
+                  stroke="rgb(var(--fg-subtle))"
+                  strokeDasharray="4 4"
+                  strokeWidth={1.5}
+                  dot={false}
+                  name="Ideal"
+                />
+                <Line
                   type="monotone"
                   dataKey="remaining"
                   stroke="#6c7df6"
                   strokeWidth={2}
                   dot={false}
+                  connectNulls={false}
                   name="Remaining points"
                 />
               </LineChart>
