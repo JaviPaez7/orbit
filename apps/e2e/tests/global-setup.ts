@@ -25,6 +25,9 @@ export default function globalSetup(): void {
     DATABASE_URL: 'file:./e2e.db',
     NODE_ENV: 'test',
     AUTH_SECRET: 'e2e-secret-0123456789abcdef0123456789abcdef',
+    // Same folder the E2E API serves (playwright.config.ts), so the seeded
+    // attachments resolve.
+    UPLOAD_DIR: 'uploads-e2e',
   };
 
   const run = (script: string) =>

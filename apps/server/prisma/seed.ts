@@ -2,6 +2,10 @@ import type { IssuePriority, IssueStatus } from '@orbit/shared';
 import { deriveWorkspaceKey, percent } from '@orbit/shared';
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { config as loadDotenv } from 'dotenv';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   BUG_PREFIXES,
   COMMENT_BODIES,
@@ -21,8 +25,57 @@ import {
   type WorkspaceBlueprint,
 } from './seed-data.js';
 
+// Same lookup as the API and scripts/migrate.ts, so `pnpm db:seed` works from a
+// fresh clone. Variables already set (production containers) win.
+const serverRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+for (const candidate of [join(serverRoot, '.env'), join(serverRoot, '..', '..', '.env')]) {
+  if (existsSync(candidate)) loadDotenv({ path: candidate });
+}
+
 const prisma = new PrismaClient();
 const DAY = 86_400_000;
+const uploadDir = resolve(serverRoot, process.env.UPLOAD_DIR ?? 'uploads');
+mkdirSync(uploadDir, { recursive: true });
+
+const DEMO_ATTACHMENTS = [
+  {
+    filename: 'trace.log',
+    mimeType: 'text/plain',
+    content: [
+      '2026-03-14T09:12:03.114Z INFO  api    POST /v1/invoices 201 182ms',
+      '2026-03-14T09:12:03.402Z WARN  worker charge.retry attempt=2 reason=card_declined',
+      '2026-03-14T09:12:04.019Z ERROR worker charge.retry attempt=3 reason=timeout upstream=psp',
+      '2026-03-14T09:12:04.020Z INFO  worker invoice.status from=open to=past_due',
+      '',
+    ].join('\n'),
+  },
+  {
+    filename: 'query-plan.txt',
+    mimeType: 'text/plain',
+    content: [
+      'Limit  (cost=0.43..812.20 rows=50) (actual time=0.041..96.310 rows=50 loops=1)',
+      '  ->  Index Scan using issue_workspace_updated_idx on issue',
+      "        Filter: (status <> ALL ('{done,cancelled}'::text[]))",
+      '        Rows Removed by Filter: 18211',
+      'Planning Time: 0.214 ms',
+      'Execution Time: 96.402 ms',
+      '',
+    ].join('\n'),
+  },
+  {
+    filename: 'flamegraph.svg',
+    mimeType: 'image/svg+xml',
+    content:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="96" font-family="monospace" font-size="10">' +
+      '<rect width="480" height="96" fill="#111318"/>' +
+      '<rect x="0" y="72" width="480" height="20" fill="#e8613c"/><text x="4" y="86">main</text>' +
+      '<rect x="0" y="50" width="300" height="20" fill="#f08a3e"/><text x="4" y="64">handleRequest</text>' +
+      '<rect x="300" y="50" width="180" height="20" fill="#f3b34a"/><text x="304" y="64">gc</text>' +
+      '<rect x="0" y="28" width="210" height="20" fill="#f5cf5a"/><text x="4" y="42">serializeIssues</text>' +
+      '<rect x="0" y="6" width="150" height="20" fill="#f7e27a"/><text x="4" y="20">JSON.stringify</text>' +
+      '</svg>\n',
+  },
+];
 
 interface SeededIssue {
   id: string;
@@ -160,7 +213,10 @@ async function buildWorkspace(
         status: project.status,
         leadId: lead?.id ?? null,
         startDate: daysAgo(project.startOffsetDays),
-        targetDate: new Date(Date.now() - project.targetOffsetDays * DAY),
+        // Finished projects hit their target in the past; the rest aim ahead.
+        targetDate: new Date(
+          Date.now() + (project.status === 'completed' ? -1 : 1) * project.targetOffsetDays * DAY,
+        ),
         createdAt: daysAgo(project.startOffsetDays + intBetween(0, 5)),
       },
       select: { id: true },
@@ -198,7 +254,8 @@ async function buildWorkspace(
   }
   const activeCycle =
     cycles.find((cycle) => cycle.status === 'active') ?? cycles[cycles.length - 1]!;
-  const pastCycles = cycles.filter((cycle) => cycle.status !== 'upcoming');
+  const completedCycles = cycles.filter((cycle) => cycle.status === 'completed');
+  const upcomingCycles = cycles.filter((cycle) => cycle.status === 'upcoming');
 
   // ---- issues -------------------------------------------------------------
   const issues: SeededIssue[] = [];
@@ -232,39 +289,17 @@ async function buildWorkspace(
         }
       }
 
-      const cycle =
-        blueprintProject.status === 'completed'
-          ? pick(pastCycles)
-          : rand() < 0.72
-            ? activeCycle
-            : rand() < 0.5
-              ? pick(pastCycles)
-              : null;
-
-      const ageDays =
-        blueprintProject.status === 'completed'
-          ? intBetween(
-              projectAgeFloor(blueprintProject.startOffsetDays),
-              blueprintProject.startOffsetDays,
-            )
-          : intBetween(1, Math.max(3, Math.min(110, blueprintProject.startOffsetDays)));
-
-      const createdAt = daysAgo(ageDays);
-      const status = randomStatus(blueprintProject.status, ageDays);
-      const updatedAt = new Date(
-        Math.min(Date.now(), createdAt.getTime() + intBetween(1, Math.max(1, ageDays)) * DAY),
-      );
-      const completedAt =
-        status === 'done'
-          ? new Date(Math.min(Date.now(), createdAt.getTime() + intBetween(1, 12) * DAY))
-          : null;
+      const { cycle, createdAt, status, completedAt, updatedAt, dueDate } = planIssue({
+        project: blueprintProject,
+        activeCycle,
+        completedCycles,
+        upcomingCycles,
+      });
 
       const assigneeId = rand() < 0.86 ? pick(assignableIds) : null;
       const creatorId =
         rand() < 0.4 ? (users.get(blueprint.ownerHandle)!.id as string) : pick(memberIds);
 
-      const dueDate =
-        rand() < 0.55 ? new Date(createdAt.getTime() + intBetween(7, 60) * DAY) : null;
       const estimate = rand() < 0.72 ? pick([0, 1, 2, 3, 5, 8, 13] as const) : null;
 
       const created = await prisma.issue.create({
@@ -556,22 +591,19 @@ async function buildWorkspace(
     }
   }
 
-  // ---- attachments --------------------------------------------------------
+  // ---- attachments: real files, served by the API like any upload ---------
   for (const issue of pickMany(issues, 3, 6)) {
+    const file = pick(DEMO_ATTACHMENTS);
+    const stored = `demo-${issue.identifier.toLowerCase()}-${file.filename}`;
+    writeFileSync(join(uploadDir, stored), file.content);
     await prisma.attachment.create({
       data: {
         issueId: issue.id,
         uploaderId: pick(memberIds),
-        filename: pick([
-          'trace.log',
-          'screenshot.png',
-          'query-plan.txt',
-          'flamegraph.svg',
-          'repro.mp4',
-        ]),
-        url: 'https://example.com/orbit-demo-attachment',
-        mimeType: 'text/plain',
-        size: intBetween(2048, 900_000),
+        filename: file.filename,
+        url: `/uploads/${stored}`,
+        mimeType: file.mimeType,
+        size: Buffer.byteLength(file.content),
         createdAt: issue.createdAt,
       },
     });
@@ -680,8 +712,140 @@ async function buildWorkspace(
   return { issues, workspaceId: workspace.id, activityCount };
 }
 
-function projectAgeFloor(startOffsetDays: number): number {
-  return Math.max(20, startOffsetDays - 120);
+type CycleKind = 'past' | 'active' | 'upcoming' | 'none';
+
+/** Status mix per kind of cycle, so every view tells a consistent story. */
+function statusFor(kind: CycleKind): IssueStatus {
+  const roll = rand();
+  switch (kind) {
+    case 'past': // mostly shipped, a few carried over
+      if (roll < 0.84) return 'done';
+      if (roll < 0.91) return 'cancelled';
+      if (roll < 0.96) return 'in_review';
+      return 'in_progress';
+    case 'active': // the cycle ends in a few days: most work is done or under way
+      if (roll < 0.5) return 'done';
+      if (roll < 0.64) return 'in_review';
+      if (roll < 0.84) return 'in_progress';
+      if (roll < 0.95) return 'todo';
+      if (roll < 0.98) return 'backlog';
+      return 'cancelled';
+    case 'upcoming':
+      return roll < 0.6 ? 'todo' : 'backlog';
+    case 'none':
+      if (roll < 0.5) return 'backlog';
+      if (roll < 0.75) return 'todo';
+      if (roll < 0.85) return 'in_progress';
+      if (roll < 0.95) return 'done';
+      return 'cancelled';
+  }
+}
+
+const HOUR = 3_600_000;
+
+/** A random instant in [from, to]; `from` when the range is empty. */
+function between(from: number, to: number): Date {
+  return new Date(to <= from ? from : from + Math.floor(rand() * (to - from)));
+}
+
+/**
+ * Places one project issue in time: its cycle, status and timestamps. Everything
+ * is relative to "now", and completed work lands inside the cycle it belongs to,
+ * so burndowns, velocity, throughput and due dates stay coherent. Re-running the
+ * seed (the demo resets daily) therefore always produces a current-looking
+ * workspace.
+ */
+function planIssue(input: {
+  project: WorkspaceBlueprint['projects'][number];
+  activeCycle: CycleRecord;
+  completedCycles: CycleRecord[];
+  upcomingCycles: CycleRecord[];
+}) {
+  const now = Date.now();
+  const { project, activeCycle } = input;
+  const projectStart = now - project.startOffsetDays * DAY;
+  // Only cycles that overlap the project's life can hold its work.
+  const pastCycles = input.completedCycles.filter(
+    (cycle) => cycle.endDate.getTime() > projectStart + 3 * DAY,
+  );
+  const upcoming = input.upcomingCycles;
+
+  let cycle: CycleRecord | null = null;
+  let kind: CycleKind = 'none';
+  const roll = rand();
+  if (project.status === 'completed') {
+    if (pastCycles.length > 0) [cycle, kind] = [pick(pastCycles), 'past'];
+  } else if (project.status === 'planned') {
+    if (roll < 0.35 && upcoming.length > 0) [cycle, kind] = [pick(upcoming), 'upcoming'];
+  } else if (project.status === 'paused') {
+    if (roll < 0.6 && pastCycles.length > 0) [cycle, kind] = [pick(pastCycles), 'past'];
+  } else if (roll < 0.3) {
+    [cycle, kind] = [activeCycle, 'active'];
+  } else if (roll < 0.75 && pastCycles.length > 0) {
+    [cycle, kind] = [pick(pastCycles), 'past'];
+  } else if (roll < 0.83 && upcoming.length > 0) {
+    [cycle, kind] = [pick(upcoming), 'upcoming'];
+  }
+
+  let status: IssueStatus =
+    project.status === 'completed'
+      ? 'done'
+      : project.status === 'planned'
+        ? statusFor('upcoming')
+        : statusFor(kind);
+
+  // ---- created --------------------------------------------------------------
+  let createdAt: Date;
+  if (cycle && kind !== 'upcoming') {
+    const start = cycle.startDate.getTime();
+    createdAt = between(
+      Math.max(projectStart, start - 21 * DAY),
+      Math.min(now - 2 * HOUR, start + 4 * DAY),
+    );
+  } else if (kind === 'upcoming') {
+    createdAt = between(Math.max(projectStart, now - 30 * DAY), now - 2 * HOUR);
+  } else {
+    createdAt = daysAgo(intBetween(1, Math.max(3, Math.min(110, project.startOffsetDays))));
+  }
+  if (createdAt.getTime() > now - HOUR) createdAt = new Date(now - 2 * HOUR);
+
+  // ---- completed ------------------------------------------------------------
+  let completedAt: Date | null = null;
+  if (status === 'done') {
+    const created = createdAt.getTime();
+    if (cycle) {
+      completedAt = between(
+        Math.max(created + 6 * HOUR, cycle.startDate.getTime()),
+        Math.min(cycle.endDate.getTime(), now - HOUR),
+      );
+    } else {
+      completedAt = new Date(Math.min(now - HOUR, created + intBetween(1, 12) * DAY));
+    }
+    if (completedAt.getTime() > now) status = 'in_review';
+  }
+  if (status !== 'done') completedAt = null;
+
+  const updatedAt =
+    completedAt ?? between(createdAt.getTime(), Math.min(now, createdAt.getTime() + 20 * DAY));
+
+  // ---- due date: met when done, mostly ahead when open, a few overdue --------
+  let dueDate: Date | null = null;
+  if (status === 'done' && completedAt) {
+    if (rand() < 0.5) dueDate = new Date(completedAt.getTime() + intBetween(0, 4) * DAY);
+  } else if (status !== 'cancelled') {
+    const chance = rand();
+    if (kind === 'active' && chance < 0.6) {
+      dueDate = new Date(activeCycle.endDate.getTime() - intBetween(0, 2) * DAY);
+    } else if (kind === 'upcoming' && cycle && chance < 0.5) {
+      dueDate = cycle.endDate;
+    } else if (kind === 'past' && chance < 0.5) {
+      dueDate = new Date(now + intBetween(-5, 7) * DAY); // carried over
+    } else if (kind === 'none' && chance < 0.35) {
+      dueDate = new Date(now + intBetween(5, 45) * DAY);
+    }
+  }
+
+  return { cycle, createdAt, status, completedAt, updatedAt, dueDate };
 }
 
 async function main(): Promise<void> {
