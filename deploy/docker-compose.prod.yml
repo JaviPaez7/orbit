@@ -70,9 +70,9 @@ services:
       traefik.enable: 'true'
       traefik.docker.network: public-edge
       traefik.http.routers.orbit.entrypoints: websecure
-      # A single rule value: `/api` plus its sub-paths, so the API router owns
-      # every API route on this host. The router is one route in viaduct.
-      traefik.http.routers.orbit.rule: Host(`${ORBIT_DOMAIN}`) && PathPrefix(`/api`)
+      # The API owns `/api` and `/uploads` (avatars and attachments it serves
+      # from the orbit-uploads volume); everything else is the SPA.
+      traefik.http.routers.orbit.rule: Host(`${ORBIT_DOMAIN}`) && (PathPrefix(`/api`) || PathPrefix(`/uploads`))
       traefik.http.routers.orbit.tls.certresolver: lehttp
       traefik.http.routers.orbit.priority: '100'
       traefik.http.services.orbit.loadbalancer.server.port: '4000'
@@ -95,10 +95,10 @@ services:
     labels:
       traefik.enable: 'true'
       traefik.docker.network: public-edge
-      # Everything else on this host goes to the SPA. `/api` is excluded here so
-      # the two routers can never overlap, regardless of rule-priority maths.
+      # Everything else on this host goes to the SPA. The API paths are excluded
+      # here so the two routers can never overlap, regardless of rule priority.
       traefik.http.routers.orbit-web.entrypoints: websecure
-      traefik.http.routers.orbit-web.rule: Host(`${ORBIT_DOMAIN}`) && !PathPrefix(`/api`)
+      traefik.http.routers.orbit-web.rule: Host(`${ORBIT_DOMAIN}`) && !PathPrefix(`/api`) && !PathPrefix(`/uploads`)
       traefik.http.routers.orbit-web.tls.certresolver: lehttp
       traefik.http.routers.orbit-web.priority: '10'
       traefik.http.services.orbit-web.loadbalancer.server.port: '80'

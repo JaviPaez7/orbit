@@ -10,6 +10,18 @@ const API_URL = (import.meta.env['VITE_API_URL'] as string | undefined) ?? 'http
 
 export const API_BASE = API_URL.replace(/\/$/, '');
 
+/**
+ * Uploaded files (avatars, attachments) are served by the API at `/uploads/…`.
+ * With a split origin (local development) that path has to point at the API
+ * host; same-origin deployments get the relative URL back unchanged.
+ */
+export function assetUrl(url: string): string;
+export function assetUrl(url: string | null | undefined): string | undefined;
+export function assetUrl(url: string | null | undefined): string | undefined {
+  if (!url) return undefined;
+  return url.startsWith('/uploads/') ? `${API_BASE}${url}` : url;
+}
+
 export interface ApiErrorPayload {
   code: string;
   message: string;
