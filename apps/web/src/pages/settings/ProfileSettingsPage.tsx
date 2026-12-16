@@ -7,6 +7,7 @@ import { Avatar } from '../../components/ui/Avatar';
 import { Button } from '../../components/ui/Button';
 import { Field, Input } from '../../components/ui/Field';
 import { useToast } from '../../components/ui/Toast';
+import { formatDate } from '../../lib/utils';
 
 export default function ProfileSettingsPage() {
   const { user, updateUser } = useAuth();
@@ -252,7 +253,7 @@ export default function ProfileSettingsPage() {
           </div>
           <div>
             <dt className="text-subtle">Member since</dt>
-            <dd className="text-muted">{new Date(user.createdAt).toLocaleDateString()}</dd>
+            <dd className="text-muted">{formatDate(user.createdAt)}</dd>
           </div>
         </dl>
       </section>

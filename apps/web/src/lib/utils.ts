@@ -4,25 +4,31 @@ export function cn(...inputs: ClassValue[]): string {
   return clsx(inputs);
 }
 
+/**
+ * The interface copy is English, so dates are formatted in English too. Using
+ * the browser locale mixed the two ("12 ago" next to "In Progress").
+ */
+export const UI_LOCALE = 'en-US';
+
 export function formatDateShort(value: string | Date | null | undefined): string {
   if (!value) return '—';
   const date = typeof value === 'string' ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return date.toLocaleDateString(UI_LOCALE, { month: 'short', day: 'numeric' });
 }
 
 export function formatDate(value: string | Date | null | undefined): string {
   if (!value) return '—';
   const date = typeof value === 'string' ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return date.toLocaleDateString(UI_LOCALE, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 export function formatDateTime(value: string | Date | null | undefined): string {
   if (!value) return '—';
   const date = typeof value === 'string' ? new Date(value) : value;
   if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleString(undefined, {
+  return date.toLocaleString(UI_LOCALE, {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
