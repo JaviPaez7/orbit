@@ -67,6 +67,15 @@ test.describe('realtime updates across tabs', () => {
     await tabA.getByTestId('comment-submit').click();
     await expect(tabB.getByText(comment)).toBeVisible({ timeout: 25_000 });
 
+    // Deleting it in tab A removes it from tab B too.
+    await tabA
+      .locator('[data-testid^="comment-"]', { hasText: comment })
+      .getByRole('button', { name: 'Comment actions' })
+      .click();
+    await tabA.getByText('Delete comment').click();
+    await tabA.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(tabB.getByText(comment)).toHaveCount(0, { timeout: 25_000 });
+
     await contextA.close();
     await contextB.close();
   });

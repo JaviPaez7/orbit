@@ -160,7 +160,8 @@ export default function IssueDetailPage({ identifier }: { identifier: string }) 
     return subscribe((event) => {
       if (event.workspaceId !== workspaceId) return;
       const payload = event.payload as { issue?: Issue; issueId?: string };
-      if (event.type === 'comment.created' && payload.issueId === detail?.id) {
+      // Created, edited and deleted comments all refresh the thread.
+      if (event.type.startsWith('comment.') && payload.issueId === detail?.id) {
         void queryClient.invalidateQueries({
           queryKey: queryKeys.comments(workspaceId, detail!.id),
         });
