@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, LogIn } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { ApiError } from '../lib/api';
+import { ApiError, api } from '../lib/api';
 import { Button } from '../components/ui/Button';
 import { Field, Input } from '../components/ui/Field';
 import { AuthLayout } from '../components/auth/AuthLayout';
@@ -24,6 +25,13 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  const meta = useQuery({
+    queryKey: ['meta'],
+    queryFn: () => api.get<{ demo: { resetHourUtc: number } | null }>('/meta'),
+    staleTime: Infinity,
+    retry: false,
+  });
+  const demoReset = meta.data?.demo ?? null;
 
   if (!isLoading && isAuthenticated) {
     const redirectTo = (location.state as { from?: string } | null)?.from ?? '/issues';
@@ -145,6 +153,12 @@ export default function LoginPage() {
         <p className="mt-1 text-2xs text-muted">
           Password for every account: <span className="font-mono text-fg">Orbit1234</span>
         </p>
+        {demoReset && (
+          <p className="mt-1 text-2xs text-muted" data-testid="demo-reset-notice">
+            Shared demo: feel free to edit anything. Data resets every day at{' '}
+            {String(demoReset.resetHourUtc).padStart(2, '0')}:00 UTC.
+          </p>
+        )}
         <div className="mt-2 grid grid-cols-2 gap-1.5">
           {DEMO_ACCOUNTS.map((account) => (
             <button

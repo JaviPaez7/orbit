@@ -9,6 +9,7 @@ import {
   updateWorkspaceSchema,
 } from '@orbit/shared';
 import type { FastifyInstance } from 'fastify';
+import { assertDemoWorkspaceDeletable } from '../config/demo.js';
 import { prisma, writeJsonColumn } from '../db/client.js';
 import { generateToken } from '../lib/crypto.js';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../lib/errors.js';
@@ -166,8 +167,9 @@ export async function workspaceRoutes(app: FastifyInstance): Promise<void> {
     const ctx = await requireWorkspace(request, workspaceId, 'workspace:delete');
     const workspace = await prisma.workspace.findUniqueOrThrow({
       where: { id: workspaceId },
-      select: { name: true },
+      select: { name: true, slug: true },
     });
+    assertDemoWorkspaceDeletable(workspace.slug);
 
     realtimeHub.broadcast({
       type: 'member.removed',

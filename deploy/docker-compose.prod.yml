@@ -61,6 +61,10 @@ services:
       COOKIE_SECURE: 'true'
       LOG_LEVEL: info
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      # Public demo: protect the shared accounts and re-seed every day at 04:00
+      # UTC, so dates stay current and visitors' changes are undone.
+      DEMO_MODE: ${DEMO_MODE:-true}
+      DEMO_RESET_HOUR_UTC: ${DEMO_RESET_HOUR_UTC:-4}
     volumes:
       - orbit-uploads:/app/apps/server/uploads
     networks:

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { env } from '../config/env.js';
 import { authRoutes } from './auth.routes.js';
 import { workspaceRoutes } from './workspace.routes.js';
 import { projectRoutes } from './project.routes.js';
@@ -14,6 +15,11 @@ import { uploadRoutes } from './upload.routes.js';
 import { realtimeRoutes } from './realtime.routes.js';
 
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
+  /** Public facts the sign-in page shows, such as the demo reset schedule. */
+  app.get('/meta', async () => ({
+    demo: env.DEMO_RESET_HOUR_UTC === undefined ? null : { resetHourUtc: env.DEMO_RESET_HOUR_UTC },
+  }));
+
   await app.register(authRoutes);
   await app.register(userRoutes);
   await app.register(uploadRoutes);
