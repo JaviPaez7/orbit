@@ -1,8 +1,19 @@
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, Check, ChevronRight, Inbox, Moon, Plus, Search, Sun } from 'lucide-react';
+import {
+  Bell,
+  Check,
+  ChevronRight,
+  Inbox,
+  Menu as MenuIcon,
+  Moon,
+  Plus,
+  Search,
+  Sun,
+} from 'lucide-react';
 import { useAuth, usePermissions } from '../../context/AuthContext';
+import { useNavigationControls } from '../../context/NavigationContext';
 import { useRealtime } from '../../context/RealtimeContext';
 import { useTheme } from '../../context/ThemeContext';
 import { api } from '../../lib/api';
@@ -49,6 +60,7 @@ export function Header({
   const { canCreateIssues } = usePermissions();
   const { presence, status: socketStatus } = useRealtime();
   const { resolved, toggle } = useTheme();
+  const navigation = useNavigationControls();
   const [marking, setMarking] = useState(false);
 
   const workspaceId = workspace?.id ?? '';
@@ -114,6 +126,18 @@ export function Header({
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-app/95 backdrop-blur">
       <div className="flex h-12 items-center gap-2 px-3">
+        {navigation && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Open menu"
+            onClick={navigation.openNavigation}
+            className="-ml-1 md:hidden"
+            data-testid="open-navigation"
+          >
+            <MenuIcon className="h-4 w-4" />
+          </Button>
+        )}
         <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1">
           <Link
             to="/issues"

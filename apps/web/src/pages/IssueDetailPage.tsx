@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useIssueComposer } from '../context/IssueComposerContext';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -66,6 +66,14 @@ export default function IssueDetailPage({ identifier }: { identifier: string }) 
   const workspaceId = workspace?.id ?? '';
 
   const [titleDraft, setTitleDraft] = useState('');
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  // The title wraps instead of being cut off: grow the field with its content.
+  useLayoutEffect(() => {
+    const field = titleRef.current;
+    if (!field) return;
+    field.style.height = 'auto';
+    field.style.height = `${field.scrollHeight}px`;
+  }, [titleDraft]);
   const [descriptionDraft, setDescriptionDraft] = useState('');
   const [editingDescription, setEditingDescription] = useState(false);
   const [commentDraft, setCommentDraft] = useState('');
@@ -413,8 +421,10 @@ export default function IssueDetailPage({ identifier }: { identifier: string }) 
 
           <div className="flex items-start gap-3">
             <StatusIcon status={detail.status} className="mt-1.5 h-4 w-4" />
-            <input
+            <textarea
               id="issue-title-input"
+              ref={titleRef}
+              rows={1}
               value={titleDraft}
               readOnly={!canEditIssues}
               onChange={(event) => setTitleDraft(event.target.value)}
@@ -427,11 +437,11 @@ export default function IssueDetailPage({ identifier }: { identifier: string }) 
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
                   event.preventDefault();
-                  (event.target as HTMLInputElement).blur();
+                  (event.target as HTMLTextAreaElement).blur();
                 }
                 if (event.key === 'Escape') setTitleDraft(detail.title);
               }}
-              className="w-full border-0 bg-transparent text-2xl font-semibold tracking-tight text-fg outline-none focus:bg-hover/40 focus:px-1.5 focus:rounded-lg"
+              className="w-full resize-none overflow-hidden border-0 bg-transparent text-xl font-semibold leading-snug tracking-tight text-fg outline-none focus:rounded-lg focus:bg-hover/40 focus:px-1.5 sm:text-2xl"
               aria-label="Issue title"
               data-testid="issue-detail-title"
             />

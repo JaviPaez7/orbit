@@ -1,8 +1,18 @@
-import { Suspense, lazy, useCallback, useMemo, useState } from 'react';
-import { Navigate, Outlet, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router-dom';
 import { useAuth, usePermissions } from '../../context/AuthContext';
 import { RealtimeProvider } from '../../context/RealtimeContext';
 import { IssueComposerProvider } from '../../context/IssueComposerContext';
+import { NavigationProvider } from '../../context/NavigationContext';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { Spinner } from '../ui/States';
 import { Sidebar } from './Sidebar';
@@ -80,7 +90,12 @@ function AppShell() {
   const { workspace } = useAuth();
   const { canCreateIssues } = usePermissions();
   const { toggle } = useTheme();
+  const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  // Below the `md` breakpoint the sidebar is an off-canvas drawer, closed by
+  // default, so the page gets the full width of a phone screen.
+  const isDesktop = useMediaQuery('(min-width: 768px)');
+  const [navOpen, setNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerDefaults, setComposerDefaults] = useState<{
@@ -128,6 +143,13 @@ function AppShell() {
 
   useGlobalShortcuts(shortcuts);
 
+  // Following a link in the drawer closes it.
+  useEffect(() => {
+    setNavOpen(false);
+  }, [location.pathname]);
+
+  const navigationControls = useMemo(() => ({ openNavigation: () => setNavOpen(true) }), []);
+
   const composerControls = useMemo(
     () => ({
       openComposer: (options?: { status?: string; projectId?: string | null }) => {
@@ -147,26 +169,39 @@ function AppShell() {
   return (
     <RealtimeProvider workspaceId={workspace?.id ?? null} enabled={Boolean(workspace)}>
       <IssueComposerProvider value={composerControls}>
-        <div className="flex h-screen overflow-hidden bg-app">
-          <Sidebar
-            collapsed={collapsed}
-            onToggleCollapse={() => setCollapsed((value) => !value)}
-            onCreateIssue={openComposer}
-            onCreateProject={() => navigate('/projects?new=1')}
-            onOpenSearch={openPalette}
-            onOpenShortcuts={() => setShortcutsOpen(true)}
-          />
-          <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-            {/* Each page renders its own <Header> with route-specific breadcrumbs. */}
-            <div className="flex-1 overflow-y-auto" id="main-scroll">
-              <ErrorBoundary>
-                <Suspense fallback={<RouteFallback />}>
-                  <Outlet />
-                </Suspense>
-              </ErrorBoundary>
-            </div>
-          </main>
-        </div>
+        <NavigationProvider value={navigationControls}>
+          <div className="flex h-screen overflow-hidden bg-app">
+            {!isDesktop && navOpen && (
+              <div
+                className="fixed inset-0 z-40 bg-black/50"
+                aria-hidden="true"
+                onClick={() => setNavOpen(false)}
+              />
+            )}
+            <Sidebar
+              collapsed={isDesktop && collapsed}
+              mobile={!isDesktop}
+              mobileOpen={navOpen}
+              onToggleCollapse={
+                isDesktop ? () => setCollapsed((value) => !value) : () => setNavOpen(false)
+              }
+              onCreateIssue={openComposer}
+              onCreateProject={() => navigate('/projects?new=1')}
+              onOpenSearch={openPalette}
+              onOpenShortcuts={() => setShortcutsOpen(true)}
+            />
+            <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+              {/* Each page renders its own <Header> with route-specific breadcrumbs. */}
+              <div className="flex-1 overflow-y-auto" id="main-scroll">
+                <ErrorBoundary>
+                  <Suspense fallback={<RouteFallback />}>
+                    <Outlet />
+                  </Suspense>
+                </ErrorBoundary>
+              </div>
+            </main>
+          </div>
+        </NavigationProvider>
       </IssueComposerProvider>
 
       <CommandPalette

@@ -124,7 +124,8 @@ export const IssueRow = memo(function IssueRow({
           aria-label={`Select ${issue.identifier}`}
           checked={selected}
           onChange={(event) => onToggle(issue.id, (event.nativeEvent as MouseEvent).shiftKey)}
-          className="h-3.5 w-3.5 shrink-0 cursor-pointer rounded border-line-strong bg-transparent accent-[rgb(var(--accent))]"
+          // Bulk selection is a desktop workflow; on a phone the title needs the room.
+          className="hidden h-3.5 w-3.5 shrink-0 cursor-pointer rounded border-line-strong bg-transparent accent-[rgb(var(--accent))] sm:block"
         />
       )}
 
@@ -138,7 +139,7 @@ export const IssueRow = memo(function IssueRow({
 
       <Link
         to={`/issues/${issue.identifier}`}
-        className="shrink-0 font-mono text-2xs text-subtle transition-colors hover:text-accent"
+        className="hidden shrink-0 font-mono text-2xs text-subtle transition-colors hover:text-accent sm:inline"
       >
         {issue.identifier}
       </Link>

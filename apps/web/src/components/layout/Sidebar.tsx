@@ -9,11 +9,11 @@ import {
   LayoutGrid,
   ListChecks,
   Plus,
-  RefreshCw,
   Repeat,
   Settings,
   Target,
   UserCircle2,
+  X,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth, usePermissions } from '../../context/AuthContext';
@@ -31,6 +31,10 @@ interface SidebarProps {
   onCreateIssue: () => void;
   onCreateProject: () => void;
   collapsed: boolean;
+  /** Small screens: the sidebar is an off-canvas drawer. */
+  mobile?: boolean;
+  mobileOpen?: boolean;
+  /** Collapses the sidebar on desktop; closes the drawer on mobile. */
   onToggleCollapse: () => void;
   onOpenSearch: () => void;
   onOpenShortcuts: () => void;
@@ -46,6 +50,8 @@ export function Sidebar({
   onCreateIssue,
   onCreateProject,
   collapsed,
+  mobile = false,
+  mobileOpen = false,
   onToggleCollapse,
   onOpenSearch,
   onOpenShortcuts,
@@ -80,8 +86,14 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        'flex h-full shrink-0 flex-col border-r border-line bg-app transition-[width] duration-150',
-        collapsed ? 'w-[52px]' : 'w-[236px]',
+        'flex h-full shrink-0 flex-col border-r border-line bg-app',
+        mobile
+          ? cn(
+              'fixed inset-y-0 left-0 z-50 w-[272px] max-w-[85vw] shadow-2xl transition-[transform,visibility] duration-200',
+              // `invisible` also takes the closed drawer out of the tab order.
+              mobileOpen ? 'visible translate-x-0' : 'invisible -translate-x-full',
+            )
+          : cn('transition-[width] duration-150', collapsed ? 'w-[52px]' : 'w-[236px]'),
       )}
       data-testid="sidebar"
     >
@@ -397,15 +409,19 @@ export function Sidebar({
               </MenuItem>
             </Menu>
           )}
-          <Tooltip label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+          <Tooltip
+            label={mobile ? 'Close menu' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Toggle sidebar"
+              aria-label={mobile ? 'Close menu' : 'Toggle sidebar'}
               onClick={onToggleCollapse}
             >
-              {collapsed ? (
-                <RefreshCw className="h-3.5 w-3.5" />
+              {mobile ? (
+                <X className="h-4 w-4" />
+              ) : collapsed ? (
+                <ChevronDown className="h-3.5 w-3.5 -rotate-90" />
               ) : (
                 <ChevronDown className="h-3.5 w-3.5 rotate-90" />
               )}
