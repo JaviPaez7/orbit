@@ -128,8 +128,11 @@ export PATH="\$PATH:/usr/local/bin:/root/.local/share/pnpm"
 pnpm install --frozen-lockfile
 rm -rf apps/web/dist
 VITE_API_URL="" VITE_WS_URL="" pnpm --filter @orbit/web build
-rm -rf deploy/web-dist
-cp -r apps/web/dist deploy/web-dist
+# Replace the contents, not the directory: orbit-web bind-mounts this folder,
+# and a running container keeps serving a deleted directory.
+mkdir -p deploy/web-dist
+find deploy/web-dist -mindepth 1 -delete
+cp -r apps/web/dist/. deploy/web-dist/
 echo "web bundle: \$(du -sh deploy/web-dist | cut -f1)"
 REMOTE_WEB
 )"
@@ -143,9 +146,22 @@ set -Eeuo pipefail
 APP_DIR='${APP_DIR}'
 cd "\$APP_DIR"
 
-COMPOSE_PROJECT_NAME=orbit docker compose \
-  --env-file "\$APP_DIR/.env" \
-  -f deploy/docker-compose.prod.yml up -d --build
+# Keep the running image for a quick rollback:
+#   docker tag orbit-api:prev orbit-api:latest && docker compose ... up -d --force-recreate api
+if docker image inspect orbit-api:latest >/dev/null 2>&1; then
+  docker tag orbit-api:latest orbit-api:prev
+  echo "previous API image kept as orbit-api:prev"
+fi
+
+compose() {
+  COMPOSE_PROJECT_NAME=orbit docker compose \
+    --env-file "\$APP_DIR/.env" \
+    -f deploy/docker-compose.prod.yml "\$@"
+}
+compose up -d db
+# Recreate the app containers even when compose sees no config change, so the
+# new image, bundle and nginx config are always the ones running.
+compose up -d --build --no-deps --force-recreate api web
 
 echo "waiting for the API health check"
 for attempt in \$(seq 1 80); do
