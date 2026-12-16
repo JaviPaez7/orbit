@@ -31,7 +31,7 @@ import {
 } from '@orbit/shared';
 import { useAuth, usePermissions } from '../context/AuthContext';
 import { useRealtime } from '../context/RealtimeContext';
-import { ApiError, api, apiUpload } from '../lib/api';
+import { ApiError, api, apiUpload, assetUrl } from '../lib/api';
 import { queryKeys } from '../lib/query-client';
 import {
   formatDateTime,
@@ -631,7 +631,7 @@ export default function IssueDetailPage({ identifier }: { identifier: string }) 
                   >
                     <Paperclip className="h-3.5 w-3.5 shrink-0 text-subtle" />
                     <a
-                      href={attachment.url}
+                      href={assetUrl(attachment.url)}
                       target="_blank"
                       rel="noreferrer"
                       className="min-w-0 flex-1 truncate text-xs text-fg hover:text-accent"

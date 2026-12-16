@@ -1,3 +1,4 @@
+import { assetUrl } from '../../lib/api';
 import { cn } from '../../lib/utils';
 
 interface AvatarProps {
@@ -46,7 +47,7 @@ export function Avatar({ name, src, size = 'md', className, title }: AvatarProps
   if (src) {
     return (
       <img
-        src={src}
+        src={assetUrl(src)}
         alt={name}
         title={label}
         loading="lazy"
