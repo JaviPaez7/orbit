@@ -30,8 +30,9 @@ blob-report/
 .playwright/
 
 # uploads
-packages/server/uploads/*
-!packages/server/uploads/.gitkeep
+apps/server/uploads/*
+!apps/server/uploads/.gitkeep
+apps/server/uploads-*/
 
 # editors / os
 .DS_Store
