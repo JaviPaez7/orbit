@@ -13,6 +13,7 @@ import {
   LineChart,
   Pie,
   PieChart,
+  PolarAngleAxis,
   RadialBar,
   RadialBarChart,
   ResponsiveContainer,
@@ -274,7 +275,14 @@ export default function AnalyticsPage() {
                     startAngle={90}
                     endAngle={-270}
                   >
-                    <RadialBar dataKey="value" background cornerRadius={6} />
+                    {/* Without a fixed 0–100 angle domain the single bar scales to
+                        its own value and always draws a full ring. */}
+                    <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
+                    <RadialBar
+                      dataKey="value"
+                      background={{ fill: 'rgb(var(--bg-selected))' }}
+                      cornerRadius={6}
+                    />
                     <text
                       x="50%"
                       y="50%"
