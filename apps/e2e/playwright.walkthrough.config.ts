@@ -22,6 +22,9 @@ export default defineConfig({
     // CORS behave exactly as they do for a developer using the documented URL.
     baseURL: process.env.E2E_WEB_URL ?? 'http://localhost:5173',
     viewport: { width: 1440, height: 900 },
+    // The app follows the system theme until one is picked; pin dark so the
+    // screenshots do not depend on the machine that takes them.
+    colorScheme: 'dark',
     trace: 'off',
     screenshot: 'off',
   },

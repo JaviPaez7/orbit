@@ -3,8 +3,13 @@
 **Orbit** is a project management platform for software teams — issue tracking, kanban, cycles
 (sprints), projects, analytics, an inbox, and a keyboard-first command palette.
 
-It is a complete, runnable full-stack application: a Fastify + Prisma + SQLite/PostgreSQL API and a
+It is a complete, runnable full-stack application: a Fastify + Prisma API (PostgreSQL in production, SQLite locally) and a
 React + TypeScript single-page client, with unit, API-integration and Playwright end-to-end tests.
+
+**Live demo: [orbit.javistudio.dev](https://orbit.javistudio.dev)** — sign in with one click as
+any of the demo accounts (Owner, Admin, Member or read-only Viewer). The demo is shared and its
+data is rebuilt every day at 04:00 UTC, so feel free to move cards, comment or create issues.
+Open it in two windows to watch changes sync in real time.
 
 <p align="center">
   <em>Built from scratch — no third-party product branding or assets.</em>
@@ -25,6 +30,7 @@ React + TypeScript single-page client, with unit, API-integration and Playwright
 - [Test commands](#test-commands)
 - [Production build](#production-build)
 - [Deployment](#deployment)
+- [Public demo](#public-demo)
 - [Demo accounts](#demo-accounts)
 - [Project structure](#project-structure)
 - [Security](#security)
@@ -194,14 +200,14 @@ Key decisions:
 Requirements: **Node 20.11+** (22 recommended) and **pnpm 10+**.
 
 ```bash
-git clone <your-repo-url> orbit
+git clone https://github.com/JaviPaez7/orbit.git
 cd orbit
 
 corepack enable                 # or: npm i -g pnpm@10
 pnpm install
 
 # configure the server (SQLite by default — no external services needed)
-cp apps/server/.env.example apps/server/.env
+cp .env.example apps/server/.env
 cp apps/web/.env.example apps/web/.env      # optional; defaults already point at :4000
 
 # create the schema and load the demo data
@@ -238,6 +244,8 @@ Open <http://localhost:5173> and sign in with a [demo account](#demo-accounts).
 | `EXPOSE_RESET_TOKEN` | `false` | Dev/demo: return the reset link instead of emailing it |
 | `COOKIE_SECURE` | auto | Force the `Secure` cookie flag. Auto = on only when `APP_URL` is `https://` |
 | `LOG_LEVEL` | `info` | Pino level |
+| `DEMO_MODE` | `false` | Public demo: the seeded accounts cannot change password or email, and the seeded workspaces cannot be deleted |
+| `DEMO_RESET_HOUR_UTC` | — (off) | Re-seed the demo data every day at this hour (0–23, UTC) |
 
 Generate a real secret with:
 
@@ -288,13 +296,17 @@ Prisma's schema-engine subprocess cannot be spawned (piped stdio is blocked in s
 | Activity events | ~460 |
 | Notifications | ~46 |
 
-The seed is deterministic (seeded RNG) and back-dates `createdAt`/`completedAt` so the analytics
-charts, cycle burndowns and throughput charts have a realistic history.
+The seed is deterministic (seeded RNG) and relative to today: it back-dates `createdAt` and
+`completedAt` inside the cycle each issue belongs to, so the active cycle, burndowns, velocity,
+throughput and due dates always tell a consistent, current story.
+
+It also writes a few small attachment files (a log, a query plan, a flame graph) into
+`UPLOAD_DIR`, so attachments open like real uploads.
 
 ### PostgreSQL
 
-SQLite is used because no Docker/PostgreSQL server was available in the development environment.
-PostgreSQL is fully supported and verified by a schema-parity test:
+SQLite keeps local development free of external services; production runs on PostgreSQL 16
+(see [Deployment](#deployment)). The two schemas are kept in step by a parity test:
 
 ```bash
 # 1. point DATABASE_URL at your server
@@ -345,6 +357,10 @@ The E2E suite uses its own database (`apps/server/prisma/e2e.db`) and its own po
 (API `4100`, client `5174`), created and seeded by `apps/e2e/tests/global-setup.ts`.
 It never touches your development database.
 
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs typecheck, lint,
+format check, unit and integration tests and the production build on every push, then the
+Playwright suite against a fresh database.
+
 **What the tests cover**
 
 - `packages/shared` — CSV parsing/quoting, markdown-adjacent helpers, slug/key derivation, mention
@@ -354,6 +370,8 @@ It never touches your development database.
   flow (including replay and session revocation), profile updates, password change, session listing
   and revocation, and cross-workspace read/write/delete isolation.
 - `apps/server/tests/schema-parity.test.ts` — asserts `schema.prisma` and `schema.postgres.prisma` declare identical models, fields, indexes and ids, so a PostgreSQL deployment cannot silently drift from the SQLite default.
+- `apps/server/tests/demo.test.ts` — public-demo protections (shared accounts and seeded
+  workspaces) and the daily reset schedule.
 - `apps/server/tests/permissions.test.ts` — the complete role matrix enforced through the API:
   viewer cannot create/edit/move/delete/bulk-update but can comment; member cannot manage members,
   projects or the workspace; admin can manage members and projects but not delete the workspace;
@@ -362,7 +380,7 @@ It never touches your development database.
 - `apps/web/src/test/*` — markdown rendering including XSS escaping, date/format helpers, and
   component behaviour (Select/Menu/Modal keyboard and dismissal, avatar fallbacks, progress
   semantics, accessible icon labels).
-- `apps/e2e/tests/journey.spec.ts` — the mandated journey: **login → create project → create issue →
+- `apps/e2e/tests/journey.spec.ts` — the main user journey: **login → create project → create issue →
   edit issue → drag on the kanban → comment → verify persistence after reload → search → verify role
   permissions (including a raw 403 from the API) → logout**.
 - `apps/e2e/tests/smoke.spec.ts` — every route renders with real data and zero console errors.
@@ -397,34 +415,50 @@ with `VITE_API_URL`/`VITE_WS_URL` (remember to allow the client origin in `CORS_
 
 ## Deployment
 
-> **Prerequisites you must supply.** Deployment is automated from this repo, but it needs
-> credentials this environment does not have: a Vercel token (`npx vercel login`) or a
-> Render/Railway API key, plus a PostgreSQL database. The
-> API needs a persistent process (WebSockets) and a real database — SQLite does not survive
-> serverless or ephemeral containers.
->
-> **CI note.** `.github/workflows/ci.yml` is present locally but not tracked, because the
-> GitHub OAuth token used to push lacks the `workflow` scope. Restore it with:
-> `gh auth refresh -h github.com -s workflow && git add -f .github/workflows/ci.yml && git commit -m "ci: add workflow" && git push`
+The live demo runs on a Hetzner VPS with Docker Compose behind the host's shared Traefik proxy:
 
-The repository is deployment-ready; the only external requirement is a host that can run Node.
+- `orbit-db` — PostgreSQL 16, reachable only on the internal network.
+- `orbit-api` — the Fastify API (`deploy/Dockerfile.api`). On boot it selects the PostgreSQL
+  schema, applies migrations and seeds the demo data once (`deploy/docker-entrypoint.sh`).
+- `orbit-web` — nginx serving the built SPA.
+- Traefik routes `/api` and `/uploads` to the API and everything else to the SPA, with a Let's
+  Encrypt certificate.
 
-**Render / Railway / Fly.io (API + client)**
+One command builds and (re)deploys it, idempotently:
+
+```bash
+bash scripts/deploy-hetzner.sh          # SSH_HOST=<alias> to target another host
+```
+
+It pushes the branch, updates the checkout on the server, generates secrets on the first run,
+builds the client and the API image, keeps the previous image as `orbit-api:prev` for rollback,
+recreates the containers and checks the public health and login endpoints.
+
+**Other hosts.** Any platform that runs a persistent Node process works (the API needs WebSockets
+and a real database; SQLite does not survive serverless or ephemeral containers):
 
 1. Build command: `pnpm install --frozen-lockfile && pnpm build`
 2. Start command: `pnpm --filter @orbit/server start`
 3. Set `DATABASE_URL` (PostgreSQL), `AUTH_SECRET`, `APP_URL`, `CORS_ORIGINS`, `COOKIE_SECURE=true`
-4. Publish the client: `apps/web/dist` on Netlify/Vercel/Cloudflare Pages with
+4. Publish the client: `apps/web/dist` on any static host with
    `VITE_API_URL=https://<api-host>` and `VITE_WS_URL=wss://<api-host>/api/realtime`
 5. Run migrations once: `pnpm db:use-postgres && pnpm db:generate && npx prisma migrate deploy`
 
 `render.yaml` and a multi-stage `Dockerfile` are included for convenience.
 
-> **Did I deploy it here?** No. This environment has no Docker daemon, no PostgreSQL server and no
-> cloud credentials, so an external deployment could not be performed or verified. Everything above
-> was verified locally against the production build (`node apps/server/dist/index.js` with
-> `NODE_ENV=production`, serving real authenticated responses) and the configuration is ready for a
-> one-command deploy on any of those platforms.
+---
+
+## Public demo
+
+The demo accounts are shared by every visitor, so the deployment sets two variables:
+
+- `DEMO_MODE=true` — nobody can lock the shared accounts (password or email changes) or delete the
+  seeded workspaces. Everything else stays editable; that is the point of a demo.
+- `DEMO_RESET_HOUR_UTC=4` — every day at 04:00 UTC the API re-runs the seed in a child process.
+  The seed is relative to today, so the active cycle, due dates and inbox stay current, and
+  whatever visitors changed is undone. A failed run is retried once a few minutes later.
+
+The sign-in page reads the schedule from `GET /api/meta` and tells visitors when the data resets.
 
 ---
 
@@ -514,8 +548,8 @@ orbit/
 
 ## Known limitations
 
-- **SQLite by default.** PostgreSQL is supported and parity-tested, but a live PostgreSQL run was
-  not executed here because no Docker daemon or PostgreSQL server was available in the environment.
+- **Kanban drag and drop uses the HTML5 API**, which mobile browsers do not support. On a phone,
+  change an issue's status from the issue page; the rest of the app adapts to small screens.
 - **Realtime is single-process.** The hub is in-memory; running multiple API instances needs Redis
   pub/sub (the swap point is `RealtimeHub.broadcast`). A polling fallback exists at
   `GET /api/workspaces/:id/events`.
