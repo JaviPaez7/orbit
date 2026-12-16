@@ -12,12 +12,13 @@ import { expect, loginAs, test, DEMO_USERS, waitForShortcuts } from './helpers';
  *   E2E_WEB_PORT=5173 E2E_API_PORT=4000 pnpm --filter @orbit/e2e run screenshots
  */
 const OUT = 'screenshots';
-const ROUTES: { path: string; name: string }[] = [
+// `settle` gives chart pages time to finish their draw-in animation.
+const ROUTES: { path: string; name: string; settle?: number }[] = [
   { path: '/issues', name: '01-issues-list' },
   { path: '/board', name: '02-kanban-board' },
   { path: '/projects', name: '03-projects' },
   { path: '/cycles', name: '04-cycles' },
-  { path: '/analytics', name: '05-analytics' },
+  { path: '/analytics', name: '05-analytics', settle: 3000 },
   { path: '/inbox', name: '06-inbox' },
   { path: '/my-issues', name: '07-my-issues' },
   { path: '/settings/members', name: '08-settings-members' },
@@ -38,7 +39,7 @@ test('walker: capture every route and fail on broken pages', async ({ page, cons
     await page.goto(route.path);
     await waitForShortcuts(page);
     // Wait for the page body to settle (lazy chunks + first queries).
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(route.settle ?? 1200);
 
     await expect(page.getByText('This view crashed')).toHaveCount(0);
     await expect(page.getByText('Could not load')).toHaveCount(0);
@@ -77,7 +78,10 @@ test('walker: capture every route and fail on broken pages', async ({ page, cons
   await expect(page.locator('html')).toHaveClass(/dark/);
 
   // Login screen (fresh context so the session is not reused).
-  const anonymous = await page.context().browser()!.newContext();
+  const anonymous = await page
+    .context()
+    .browser()!
+    .newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
   const loginPage = await anonymous.newPage();
   await loginPage.goto(`${process.env.E2E_WEB_URL ?? 'http://localhost:5173'}/login`);
   await expect(loginPage.getByTestId('login-form')).toBeVisible();
