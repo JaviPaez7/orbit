@@ -197,20 +197,21 @@ Key decisions:
 
 ## Quick start
 
-Requirements: **Node 20.11+** (22 recommended) and **pnpm 10+**.
+Requirements: **Node 22.13+** and **pnpm 11** (Corepack installs the exact version pinned in
+`package.json`).
 
 ```bash
 git clone https://github.com/JaviPaez7/orbit.git
 cd orbit
 
-corepack enable                 # or: npm i -g pnpm@10
+corepack enable                 # or: npm i -g pnpm@11
 pnpm install
 
 # configure the server (SQLite by default — no external services needed)
 cp .env.example apps/server/.env
 cp apps/web/.env.example apps/web/.env      # optional; defaults already point at :4000
 
-# create the schema and load the demo data
+# create the schema and load the demo data (builds the shared package first)
 pnpm db:generate
 pnpm db:migrate
 pnpm db:seed
