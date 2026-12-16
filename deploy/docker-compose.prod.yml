@@ -16,6 +16,21 @@ services:
     image: postgres:16-alpine
     container_name: orbit-db
     restart: unless-stopped
+    # The VPS (4 GB) hosts several databases: same limit and tuning as the
+    # others. The demo database is a few MB.
+    mem_limit: 256m
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - effective_cache_size=128MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - max_connections=40
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-orbit}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
@@ -42,6 +57,9 @@ services:
     image: orbit-api:latest
     container_name: orbit-api
     restart: unless-stopped
+    # Room for the API (~50-80 MiB), the daily demo re-seed it runs as a child
+    # process (~90 MiB) and the migrations at boot.
+    mem_limit: 512m
     depends_on:
       db:
         condition: service_healthy
@@ -88,6 +106,8 @@ services:
     image: nginx:1.27-alpine
     container_name: orbit-web
     restart: unless-stopped
+    # nginx serving static files uses a few MiB.
+    mem_limit: 64m
     depends_on:
       - api
     volumes:
