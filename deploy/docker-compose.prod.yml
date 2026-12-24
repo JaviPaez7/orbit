@@ -78,6 +78,9 @@ services:
       # Traffic reaches the app through Traefik over HTTPS.
       COOKIE_SECURE: 'true'
       LOG_LEVEL: info
+      # "Continue with Google": the button stays hidden until both are set.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
       # Public demo: protect the shared accounts and re-seed every day at 04:00
       # UTC, so dates stay current and visitors' changes are undone.

@@ -7,6 +7,7 @@ import { ApiError } from '../lib/api';
 import { Button } from '../components/ui/Button';
 import { Field, Input } from '../components/ui/Field';
 import { AuthLayout } from '../components/auth/AuthLayout';
+import { GoogleSignIn } from '../components/auth/GoogleSignIn';
 
 export default function RegisterPage() {
   const { register, isAuthenticated, isLoading } = useAuth();
@@ -70,6 +71,8 @@ export default function RegisterPage() {
         </>
       }
     >
+      <GoogleSignIn />
+
       <form onSubmit={onSubmit} className="space-y-4" data-testid="register-form">
         <Field label="Full name" required error={fields.name}>
           {({ id, ...rest }) => (

@@ -5,6 +5,7 @@ export type ErrorCode =
   | 'validation_error'
   | 'unauthorized'
   | 'forbidden'
+  | 'reauth_required'
   | 'not_found'
   | 'conflict'
   | 'rate_limited'
@@ -55,6 +56,13 @@ export class UnauthorizedError extends AppError {
 export class ForbiddenError extends AppError {
   constructor(message = 'Your workspace role does not allow this action') {
     super(403, 'forbidden', message);
+  }
+}
+
+/** The account has no password to confirm with, so a recent sign-in is needed. */
+export class ReauthRequiredError extends AppError {
+  constructor(message = 'Sign in with Google again to confirm it is you') {
+    super(403, 'reauth_required', message);
   }
 }
 

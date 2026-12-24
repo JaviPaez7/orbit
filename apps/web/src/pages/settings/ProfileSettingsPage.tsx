@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import { Camera, KeyRound, Save, Trash2, UserCircle2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError, api, apiUpload } from '../../lib/api';
+import { GoogleLink } from '../../components/auth/GoogleSignIn';
 import { Avatar } from '../../components/ui/Avatar';
 import { Button } from '../../components/ui/Button';
 import { Field, Input } from '../../components/ui/Field';
@@ -10,7 +12,8 @@ import { useToast } from '../../components/ui/Toast';
 import { formatDate } from '../../lib/utils';
 
 export default function ProfileSettingsPage() {
-  const { user, updateUser } = useAuth();
+  const { user, signIn, updateUser, refresh } = useAuth();
+  const [searchParams] = useSearchParams();
   const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -23,6 +26,7 @@ export default function ProfileSettingsPage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [needsGoogle, setNeedsGoogle] = useState(false);
 
   const profileMutation = useMutation({
     mutationFn: () =>
@@ -69,16 +73,26 @@ export default function ProfileSettingsPage() {
   });
 
   const passwordMutation = useMutation({
-    mutationFn: () => api.post('/users/me/password', { currentPassword, newPassword }),
+    mutationFn: () =>
+      api.post('/users/me/password', {
+        currentPassword: signIn.password ? currentPassword : undefined,
+        newPassword,
+      }),
     onSuccess: () => {
       setCurrentPassword('');
       setNewPassword('');
       setPasswordError(null);
-      toast.success('Password changed', 'Other devices were signed out.');
+      setNeedsGoogle(false);
+      toast.success(
+        signIn.password ? 'Password changed' : 'Password created',
+        'Other devices were signed out.',
+      );
+      void refresh();
     },
     onError: (error) => {
       const message = error instanceof ApiError ? error.message : 'Could not change the password';
       setPasswordError(message);
+      setNeedsGoogle(error instanceof ApiError && error.code === 'reauth_required');
       toast.error('Password not changed', message);
     },
   });
@@ -87,6 +101,18 @@ export default function ProfileSettingsPage() {
 
   return (
     <div className="space-y-5">
+      {searchParams.get('notice') === 'password-removed' && !signIn.password && (
+        <div
+          role="status"
+          data-testid="password-removed-notice"
+          className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-xs text-fg"
+        >
+          This account already had a password, but its email had never been confirmed. Now that
+          Google has, we removed that password and signed out every other session. Your workspaces
+          are untouched. Keep signing in with Google, or create a new password below.
+        </div>
+      )}
+
       <section className="card p-4">
         <h2 className="text-sm font-medium text-fg">Profile</h2>
         <p className="mt-0.5 text-xs text-muted">
@@ -140,13 +166,19 @@ export default function ProfileSettingsPage() {
               />
             )}
           </Field>
-          <Field label="Email" required error={errors.email}>
+          <Field
+            label="Email"
+            required
+            error={errors.email}
+            hint={signIn.google ? 'Comes from your Google account.' : undefined}
+          >
             {({ id, ...rest }) => (
               <Input
                 id={id}
                 {...rest}
                 type="email"
                 value={email}
+                disabled={signIn.google}
                 onChange={(event) => setEmail(event.target.value)}
               />
             )}
@@ -195,22 +227,26 @@ export default function ProfileSettingsPage() {
           <KeyRound className="h-4 w-4" /> Password
         </h2>
         <p className="mt-0.5 text-xs text-muted">
-          Changing your password signs out every other device but keeps this session active.
+          {signIn.password
+            ? 'Changing your password signs out every other device but keeps this session active.'
+            : 'You sign in with Google and have no password. Create one to also sign in with your email.'}
         </p>
 
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="Current password" required>
-            {({ id }) => (
-              <Input
-                id={id}
-                type="password"
-                value={currentPassword}
-                onChange={(event) => setCurrentPassword(event.target.value)}
-                autoComplete="current-password"
-                data-testid="current-password"
-              />
-            )}
-          </Field>
+          {signIn.password && (
+            <Field label="Current password" required>
+              {({ id }) => (
+                <Input
+                  id={id}
+                  type="password"
+                  value={currentPassword}
+                  onChange={(event) => setCurrentPassword(event.target.value)}
+                  autoComplete="current-password"
+                  data-testid="current-password"
+                />
+              )}
+            </Field>
+          )}
           <Field
             label="New password"
             required
@@ -230,15 +266,21 @@ export default function ProfileSettingsPage() {
           </Field>
         </div>
 
+        {needsGoogle && (
+          <div className="mt-4 max-w-xs">
+            <GoogleLink next="/settings/profile">Sign in with Google again</GoogleLink>
+          </div>
+        )}
+
         <Button
           variant="secondary"
           size="sm"
           className="mt-4"
           loading={passwordMutation.isPending}
-          disabled={!currentPassword || newPassword.length < 8}
+          disabled={(signIn.password && !currentPassword) || newPassword.length < 8}
           onClick={() => passwordMutation.mutate()}
         >
-          Update password
+          {signIn.password ? 'Update password' : 'Create password'}
         </Button>
       </section>
 
