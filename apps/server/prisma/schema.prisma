@@ -30,7 +30,11 @@ model User {
   /// Public @handle used for @mentions (lowercase, derived from the name).
   handle       String  @unique
   name         String
-  passwordHash String
+  /// Null when the person signs in with Google and never set a password.
+  passwordHash String?
+  /// Linked Google account (`sub`). It is also the only proof that the email
+  /// belongs to this person: Orbit does not send confirmation emails.
+  googleId     String? @unique
   avatarUrl    String?
   title        String?
   timezone     String?

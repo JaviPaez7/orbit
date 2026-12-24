@@ -10,7 +10,7 @@ import { generateToken } from '../lib/crypto.js';
 import { BadRequestError, NotFoundError } from '../lib/errors.js';
 import { requireWorkspace, requireUser, userPublicSelect } from '../lib/guards.js';
 import { parseOrThrow } from '../lib/http.js';
-import { changePassword, updateProfile } from '../services/auth.service.js';
+import { assertEmailEditable, changePassword, updateProfile } from '../services/auth.service.js';
 
 const ALLOWED_IMAGE_TYPES = new Set([
   'image/png',
@@ -35,6 +35,7 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
     const input = parseOrThrow(updateProfileSchema, request.body);
     if (input.email !== undefined && input.email.toLowerCase() !== user.email.toLowerCase()) {
       assertDemoAccountEditable(user.email, 'changing the email');
+      await assertEmailEditable(user.id);
     }
     const updated = await updateProfile(user.id, input);
     return reply.send({ user: updated });

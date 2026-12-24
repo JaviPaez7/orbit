@@ -71,7 +71,8 @@ The full set — including project, cycle, settings, import and members views �
 ### Authentication
 Register, log in, log out, persistent sessions (opaque server-side tokens in an httpOnly cookie),
 a full password-reset flow with single-use expiring tokens, profile editing, avatar upload/removal
-and password change (which revokes every other session).
+and password change (which revokes every other session). Optional **Continue with Google**, for
+sign-in and sign-up, when the server has the credentials.
 
 ### Workspaces and permissions
 A user can belong to multiple workspaces with a role per workspace: **Owner**, **Admin**,
@@ -247,6 +248,8 @@ Open <http://localhost:5173> and sign in with a [demo account](#demo-accounts).
 | `LOG_LEVEL` | `info` | Pino level |
 | `DEMO_MODE` | `false` | Public demo: the seeded accounts cannot change password or email, and the seeded workspaces cannot be deleted |
 | `DEMO_RESET_HOUR_UTC` | — (off) | Re-seed the demo data every day at this hour (0–23, UTC) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | — (off) | "Continue with Google". The button is hidden unless both are set |
+| `GOOGLE_REDIRECT_URI` | `APP_URL` + `/api/auth/google/callback` | Only needed when the API has its own origin (local development) |
 
 Generate a real secret with:
 
@@ -370,6 +373,8 @@ Playwright suite against a fresh database.
   responses for unknown accounts (no enumeration), session persistence and logout, the full reset
   flow (including replay and session revocation), profile updates, password change, session listing
   and revocation, and cross-workspace read/write/delete isolation.
+- `apps/server/tests/google.test.ts` — the whole Google sign-in against a fake Google that checks
+  PKCE: new, linked and taken-over accounts, unverified emails, forged state, bad id_tokens
 - `apps/server/tests/schema-parity.test.ts` — asserts `schema.prisma` and `schema.postgres.prisma` declare identical models, fields, indexes and ids, so a PostgreSQL deployment cannot silently drift from the SQLite default.
 - `apps/server/tests/demo.test.ts` — public-demo protections (shared accounts and seeded
   workspaces) and the daily reset schedule.
@@ -531,6 +536,11 @@ orbit/
 - **Sessions** are opaque 32-byte random tokens; only their SHA-256 (peppered with `AUTH_SECRET`)
   is stored. Cookies are `httpOnly`, `SameSite=Lax`, `Secure` when served over HTTPS, and revoked
   on logout or password change.
+- **Google sign-in** uses the authorization code flow with `state`, `nonce` and PKCE, accepts only
+  verified emails and stores no Google tokens. Orbit does not confirm emails, so the first Google
+  sign-in on an existing account removes its password, sessions and reset links: whoever opened it
+  may not have owned the address. Accounts without a password need a sign-in from the last 10
+  minutes to create one.
 - **Authorization** is enforced server-side for every workspace-scoped route. Non-members receive
   404 so workspace existence is not leaked. Roles are re-read from the database on each request, so
   a demoted user loses access immediately.

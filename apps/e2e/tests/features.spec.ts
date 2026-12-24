@@ -197,7 +197,9 @@ test.describe('workspace and data features', () => {
     await page.getByTestId('invite-submit').click();
 
     // Unknown emails produce a pending invite with a copyable link.
-    await expect(page.getByText('Invite link')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Invite link', { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
     // The link inside the dialog contains the token, not the email.
     await expect(page.getByRole('dialog')).toContainText('/invite/');
     await page.getByRole('button', { name: 'Close', exact: true }).click();
