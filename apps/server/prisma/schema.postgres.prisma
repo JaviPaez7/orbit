@@ -129,7 +129,8 @@ model User {
   email        String  @unique
   handle       String  @unique
   name         String
-  passwordHash String
+  passwordHash String?
+  googleId     String? @unique
   avatarUrl    String?
   title        String?
   timezone     String?

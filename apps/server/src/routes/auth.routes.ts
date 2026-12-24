@@ -18,7 +18,7 @@ import {
   resetPassword,
 } from '../services/auth.service.js';
 
-const cookieOptions = {
+export const sessionCookieOptions = {
   httpOnly: true,
   sameSite: 'lax' as const,
   secure: env.cookieSecure,
@@ -36,7 +36,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         ip: request.ip,
       });
       reply.setCookie(SESSION_COOKIE, session.token, {
-        ...cookieOptions,
+        ...sessionCookieOptions,
         expires: session.expiresAt,
       });
       return reply.status(201).send({
@@ -56,7 +56,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         ip: request.ip,
       });
       reply.setCookie(SESSION_COOKIE, session.token, {
-        ...cookieOptions,
+        ...sessionCookieOptions,
         expires: session.expiresAt,
       });
       return reply.send({ user: session.user });
@@ -81,8 +81,13 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       },
     });
     const unread = await prisma.notification.count({ where: { userId: user.id, readAt: null } });
+    const account = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { passwordHash: true, googleId: true },
+    });
     return reply.send({
       user,
+      signIn: { password: account.passwordHash !== null, google: account.googleId !== null },
       unreadNotifications: unread,
       workspaces: memberships.map((membership) => ({
         ...membership.workspace,
