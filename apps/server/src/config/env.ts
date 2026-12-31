@@ -40,6 +40,14 @@ const envSchema = z.object({
    * by visitors (see config/demo.ts).
    */
   DEMO_MODE: booleanish.default('false'),
+  /**
+   * "Continue with Google". The button only shows up when both are set. The
+   * callback defaults to APP_URL + `/api/auth/google/callback`; override it when
+   * the API has its own origin (local development: http://localhost:4000).
+   */
+  GOOGLE_CLIENT_ID: z.string().trim().default(''),
+  GOOGLE_CLIENT_SECRET: z.string().trim().default(''),
+  GOOGLE_REDIRECT_URI: z.string().trim().default(''),
   /** Hour (UTC, 0–23) at which the demo data is re-seeded every day. Unset = never. */
   DEMO_RESET_HOUR_UTC: z.preprocess(
     (value) => (value === '' ? undefined : value),
@@ -55,6 +63,8 @@ export type Env = z.infer<typeof envSchema> & {
   uploadDirAbsolute: string;
   sessionTtlMs: number;
   resetTokenTtlMs: number;
+  googleEnabled: boolean;
+  googleRedirectUri: string;
 };
 
 function build(): Env {
@@ -96,6 +106,9 @@ function build(): Env {
     uploadDirAbsolute: resolve(serverRoot, raw.UPLOAD_DIR),
     sessionTtlMs: raw.SESSION_TTL_DAYS * 24 * 60 * 60 * 1000,
     resetTokenTtlMs: raw.RESET_TOKEN_TTL_MINUTES * 60 * 1000,
+    googleEnabled: Boolean(raw.GOOGLE_CLIENT_ID && raw.GOOGLE_CLIENT_SECRET),
+    googleRedirectUri:
+      raw.GOOGLE_REDIRECT_URI || `${raw.APP_URL.replace(/\/$/, '')}/api/auth/google/callback`,
   };
 }
 
