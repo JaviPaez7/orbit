@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, LogIn } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { ApiError, api } from '../lib/api';
+import { ApiError } from '../lib/api';
+import { googleErrorMessage } from '../lib/google';
 import { Button } from '../components/ui/Button';
 import { Field, Input } from '../components/ui/Field';
 import { AuthLayout } from '../components/auth/AuthLayout';
+import { GoogleSignIn, useMeta } from '../components/auth/GoogleSignIn';
 
 const DEMO_ACCOUNTS = [
   { email: 'javi@orbit.dev', label: 'Javi · Owner' },
@@ -22,15 +23,13 @@ export default function LoginPage() {
   const [email, setEmail] = useState('javi@orbit.dev');
   const [password, setPassword] = useState('Orbit1234');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const [error, setError] = useState<string | null>(() =>
+    googleErrorMessage(searchParams.get('google')),
+  );
   const [fields, setFields] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
-  const meta = useQuery({
-    queryKey: ['meta'],
-    queryFn: () => api.get<{ demo: { resetHourUtc: number } | null }>('/meta'),
-    staleTime: Infinity,
-    retry: false,
-  });
+  const meta = useMeta();
   const demoReset = meta.data?.demo ?? null;
 
   if (!isLoading && isAuthenticated) {
@@ -76,6 +75,8 @@ export default function LoginPage() {
         </>
       }
     >
+      <GoogleSignIn next={searchParams.get('next') ?? undefined} />
+
       <form onSubmit={onSubmit} className="space-y-4" data-testid="login-form">
         <Field label="Email" required error={fields.email}>
           {({ id, ...rest }) => (

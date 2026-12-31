@@ -69,7 +69,8 @@ export const updateProfileSchema = z
 })
     .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
 export const changePasswordSchema = z.object({
-    currentPassword: z.string().min(1).max(200),
+    /** Omitted by accounts that sign in with Google and have no password yet. */
+    currentPassword: z.string().max(200).optional(),
     newPassword: passwordSchema,
 });
 /* -------------------------------------------------------------------------- */

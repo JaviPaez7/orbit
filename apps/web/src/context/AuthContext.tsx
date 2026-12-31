@@ -7,14 +7,22 @@ import type { User, Workspace } from '../lib/types';
 
 const ACTIVE_WORKSPACE_KEY = 'orbit.activeWorkspace';
 
+/** How this account can sign in. */
+export interface SignInMethods {
+  password: boolean;
+  google: boolean;
+}
+
 interface BootstrapResponse {
   user: User | null;
+  signIn?: SignInMethods;
   workspaces?: Workspace[];
   unreadNotifications?: number;
 }
 
 interface AuthContextValue {
   user: User | null;
+  signIn: SignInMethods;
   workspaces: Workspace[];
   workspace: Workspace | null;
   workspaceId: string | null;
@@ -53,6 +61,7 @@ function readStoredWorkspace(): string | null {
  */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [signIn, setSignIn] = useState<SignInMethods>({ password: true, google: false });
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspaceId, setWorkspaceIdState] = useState<string | null>(() => readStoredWorkspace());
   const [unreadNotifications, setUnreadNotifications] = useState(0);
@@ -63,6 +72,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const data = await api.get<BootstrapResponse>('/auth/me');
       setUser(data.user);
+      if (data.signIn) setSignIn(data.signIn);
       setWorkspaces(data.workspaces ?? []);
       setUnreadNotifications(data.unreadNotifications ?? 0);
 
@@ -157,6 +167,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
+      signIn,
       workspaces,
       workspace,
       workspaceId: workspace?.id ?? null,
@@ -177,6 +188,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       user,
+      signIn,
       workspaces,
       workspace,
       unreadNotifications,
