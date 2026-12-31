@@ -89,7 +89,13 @@ export function AuthArt({ className }: { className?: string }) {
               <text x="26" y="14" fontSize="17" fontWeight="600" fill="rgb(var(--fg-default))">
                 {column.label}
               </text>
-              <text x={COLUMN_W - 4} y="14" textAnchor="end" fontSize="16" fill="rgb(var(--fg-subtle))">
+              <text
+                x={COLUMN_W - 4}
+                y="14"
+                textAnchor="end"
+                fontSize="16"
+                fill="rgb(var(--fg-subtle))"
+              >
                 {column.cards.length}
               </text>
               {column.cards.map((card, row) => (
@@ -102,17 +108,45 @@ export function AuthArt({ className }: { className?: string }) {
                     stroke="rgb(var(--border-default))"
                     strokeWidth="1.5"
                   />
-                  <text x="18" y="32" fontSize="14" fontFamily="ui-monospace, Consolas, monospace" fill="rgb(var(--fg-subtle))">
+                  <text
+                    x="18"
+                    y="32"
+                    fontSize="14"
+                    fontFamily="ui-monospace, Consolas, monospace"
+                    fill="rgb(var(--fg-subtle))"
+                  >
                     {card.id}
                   </text>
                   {card.lines.map((line, n) => (
-                    <text key={line} x="18" y={60 + n * 24} fontSize="18" fontWeight="500" fill="rgb(var(--fg-default))">
+                    <text
+                      key={line}
+                      x="18"
+                      y={60 + n * 24}
+                      fontSize="18"
+                      fontWeight="500"
+                      fill="rgb(var(--fg-default))"
+                    >
                       {line}
                     </text>
                   ))}
-                  <rect x="18" y="104" width="84" height="16" rx="8" fill={STATUS_COLORS[column.status]} opacity="0.25" />
+                  <rect
+                    x="18"
+                    y="104"
+                    width="84"
+                    height="16"
+                    rx="8"
+                    fill={STATUS_COLORS[column.status]}
+                    opacity="0.25"
+                  />
                   <circle cx={COLUMN_W - 30} cy="110" r="14" fill={card.color} />
-                  <text x={COLUMN_W - 30} y="115" textAnchor="middle" fontSize="14" fontWeight="600" fill="#fff">
+                  <text
+                    x={COLUMN_W - 30}
+                    y="115"
+                    textAnchor="middle"
+                    fontSize="14"
+                    fontWeight="600"
+                    fill="#fff"
+                  >
                     {card.who}
                   </text>
                 </g>
@@ -125,8 +159,21 @@ export function AuthArt({ className }: { className?: string }) {
         <g transform="translate(330 556)">
           <g transform="rotate(5)">
             <Shadow width={COLUMN_W} height={104} radius={16} opacity={0.012} />
-            <rect width={COLUMN_W} height="104" rx="16" fill="rgb(var(--bg-surface))" stroke="rgb(var(--accent))" strokeWidth="3" />
-            <text x="18" y="32" fontSize="14" fontFamily="ui-monospace, Consolas, monospace" fill="rgb(var(--fg-subtle))">
+            <rect
+              width={COLUMN_W}
+              height="104"
+              rx="16"
+              fill="rgb(var(--bg-surface))"
+              stroke="rgb(var(--accent))"
+              strokeWidth="3"
+            />
+            <text
+              x="18"
+              y="32"
+              fontSize="14"
+              fontFamily="ui-monospace, Consolas, monospace"
+              fill="rgb(var(--fg-subtle))"
+            >
               OLX-155
             </text>
             <text x="18" y="60" fontSize="18" fontWeight="500" fill="rgb(var(--fg-default))">
@@ -137,7 +184,13 @@ export function AuthArt({ className }: { className?: string }) {
             </text>
           </g>
           <g transform="translate(196 92)">
-            <path d="M0 0l9 30 7-12 14-4Z" fill="#d98032" stroke="#fff" strokeWidth="2.5" strokeLinejoin="round" />
+            <path
+              d="M0 0l9 30 7-12 14-4Z"
+              fill="#d98032"
+              stroke="#fff"
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+            />
             <rect x="24" y="24" width="72" height="30" rx="9" fill="#d98032" />
             <text x="60" y="45" textAnchor="middle" fontSize="16" fontWeight="600" fill="#fff">
               Maria
